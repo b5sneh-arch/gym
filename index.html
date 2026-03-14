@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GYM / DISCIPLINE</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg2: #111;
+    --bg3: #161616;
+    --line: #222;
+    --line2: #2a2a2a;
+    --text: #e8e8e8;
+    --muted: #555;
+    --faint: #333;
+    --red: #e03030;
+    --red-dim: #3a1010;
+    --green: #22c55e;
+    --green-dim: #0d2b1a;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', monospace; min-height: 100vh; }
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 39px, var(--line) 39px, var(--line) 40px);
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+  .header { margin-bottom: 2.5rem; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .site-title { font-family: 'Bebas Neue', sans-serif; font-size: 11px; letter-spacing: 6px; color: var(--muted); }
+  .window-badge { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; padding: 3px 8px; border: 1px solid; }
+  .badge-open { border-color: var(--green); color: var(--green); }
+  .badge-closed { border-color: var(--red); color: var(--red); }
+  .badge-waiting { border-color: var(--muted); color: var(--muted); }
+  .badge-done { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .streak-block { margin: 2rem 0 0; }
+  .streak-number { font-family: 'Bebas Neue', sans-serif; font-size: clamp(80px, 22vw, 140px); line-height: 0.9; display: block; letter-spacing: -2px; }
+  .streak-ok { color: var(--green); }
+  .streak-zero { color: var(--red); }
+  .streak-label { font-size: 10px; letter-spacing: 4px; color: var(--muted); margin-top: 6px; text-transform: uppercase; }
+  .divider { border: none; border-top: 1px solid var(--line2); margin: 1.75rem 0; }
+  .today-date { font-size: 10px; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 12px; }
+  .today-done { border: 1px solid var(--green); background: var(--green-dim); padding: 1rem 1.25rem; text-align: center; }
+  .today-done p { font-size: 13px; color: var(--green); letter-spacing: 1px; }
+  .today-done .method { font-size: 9px; color: #1a6637; margin-top: 4px; }
+  .checkin-btn { width: 100%; padding: 16px; border: 1px solid var(--green); background: transparent; color: var(--green); font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; transition: background 0.15s, transform 0.1s; display: block; margin-bottom: 8px; }
+  .checkin-btn:hover { background: var(--green-dim); }
+  .checkin-btn:active { transform: scale(0.98); }
+  .latch-btn { width: 100%; padding: 8px; border: 1px solid var(--line2); background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+  .latch-btn:hover { border-color: var(--faint); color: var(--text); }
+  .latch-box { margin-top: 10px; background: var(--bg2); border: 1px solid var(--line2); padding: 10px; }
+  .latch-box textarea { width: 100%; min-height: 80px; background: transparent; border: none; outline: none; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text); resize: vertical; line-height: 1.6; }
+  .latch-box textarea::placeholder { color: var(--faint); }
+  .latch-parse-btn { margin-top: 8px; padding: 7px 14px; border: 1px solid var(--line2); background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; cursor: pointer; }
+  .latch-parse-btn:hover { color: var(--text); border-color: var(--faint); }
+  .latch-err { font-size: 10px; color: var(--red); margin-top: 6px; display: none; }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--line2); border: 1px solid var(--line2); }
+  .stat-cell { background: var(--bg2); padding: 14px 10px; text-align: center; }
+  .stat-n { font-family: 'Bebas Neue', sans-serif; font-size: 32px; line-height: 1; }
+  .stat-n-green { color: var(--green); }
+  .stat-n-red { color: var(--red); }
+  .stat-n-white { color: var(--text); }
+  .stat-l { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-top: 4px; text-transform: uppercase; }
+  .cal-section-label { font-size: 9px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); background: var(--bg2); border: 1px solid var(--line); }
+  .cal-ok { background: var(--green-dim); border-color: #1a4d2e; color: var(--green); }
+  .cal-miss { background: var(--red-dim); border-color: #4a1515; color: var(--red); }
+  .cal-today { border: 1px solid var(--amber) !important; color: var(--amber); }
+  .cal-today.cal-ok { color: var(--green); border-color: var(--green) !important; }
+  .shame-label { font-size: 9px; letter-spacing: 3px; color: var(--red); text-transform: uppercase; margin-bottom: 8px; }
+  .shame-empty { font-size: 11px; color: var(--green); border: 1px solid #1a4d2e; background: var(--green-dim); padding: 12px 14px; letter-spacing: 1px; }
+  .shame-entry { border-left: 2px solid var(--red); padding: 10px 14px; margin-bottom: 4px; background: var(--bg2); }
+  .shame-entry-date { font-size: 9px; color: var(--red); letter-spacing: 2px; margin-bottom: 4px; }
+  .shame-entry-msg { font-size: 12px; color: var(--text); line-height: 1.6; }
+  .reset-area { text-align: center; margin-top: 2rem; }
+  .reset-btn { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--faint); background: transparent; border: none; cursor: pointer; text-transform: uppercase; text-decoration: underline; }
+  .reset-btn:hover { color: var(--red); }
+  .notice { font-size: 10px; color: var(--muted); line-height: 1.7; border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 10px; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .pulse { animation: pulse 2s infinite; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const SHAME = [
+  "One skip. It happens once. Don't let it happen again.",
+  "Two days gone. The pattern is forming. Break it now.",
+  "Three days. Your muscles notice the absence.",
+  "Four days. You're drifting. This is exactly how it starts.",
+  "Five days. What happened to every single day?",
+  "Six days. Almost a full week of excuses.",
+  "A full week. You promised you'd be different. Prove it.",
+  "Eight days. The gym is in your building. No commute. No reason.",
+  "Nine days. Your future self is genuinely embarrassed right now.",
+  "Ten days. You are actively becoming the person you don't want to be.",
+  "Eleven. Going back will feel harder now. Do it anyway.",
+  "Twelve days. You built every brick of this wall yourself.",
+  "Two weeks. This is not who you said you were.",
+  "Fifteen days. Every morning you chose the bed over the bar.",
+  "Sixteen. The version of you that shows up is dying.",
+  "Seventeen days. Numerology aside — movement is your medicine. You know this.",
+  "Eighteen. What is the caffeine for if not to start? Start.",
+  "Nineteen days. Even 10 minutes. Even just walking in.",
+  "Twenty. A new month almost wasted. Go. Now.",
+  "Three weeks. The shame wall is taller than you. Tear it down.",
+];
+function shameMsg(n){return SHAME[Math.min(n-1,SHAME.length-1)];}
+function todayStr(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function dateStr(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function fmtShort(ds){const d=new Date(ds+'T12:00:00');return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase();}
+function fmtFull(ds){const d=new Date(ds+'T12:00:00');return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}).toUpperCase();}
+function windowStatus(){const h=new Date().getHours();if(h<6)return 'before';if(h<9)return 'open';return 'closed';}
+function loadData(){try{return JSON.parse(localStorage.getItem('gym_days')||'{}');}catch{return {};}}
+function saveData(d){localStorage.setItem('gym_days',JSON.stringify(d));}
+function fillMissedDays(days){
+  const todayDate=new Date(todayStr()+'T12:00:00');
+  const keys=Object.keys(days).sort();
+  if(keys.length===0)return days;
+  let cur=new Date(keys[0]+'T12:00:00');
+  cur.setDate(cur.getDate()+1);
+  while(cur<todayDate){const ds=dateStr(cur);if(!days[ds])days[ds]={checkedIn:false,missed:true};cur.setDate(cur.getDate()+1);}
+  return days;
+}
+function calcStats(days){
+  const today=todayStr();
+  const all=Object.keys(days).sort();
+  const checked=all.filter(d=>days[d]?.checkedIn);
+  const missed=all.filter(d=>!days[d]?.checkedIn);
+  let streak=0;
+  const sorted=[...all].sort().reverse();
+  for(const d of sorted){if(d===today&&!days[today]?.checkedIn)continue;if(days[d]?.checkedIn)streak++;else break;}
+  let best=0,cur=0;
+  for(const d of all){if(days[d]?.checkedIn){cur++;best=Math.max(best,cur);}else cur=0;}
+  if(days[today]?.checkedIn)best=Math.max(best,streak);
+  const shameEntries=[];let consec=0;
+  for(const d of all){if(!days[d]?.checkedIn){consec++;shameEntries.push({date:d,n:consec});}else consec=0;}
+  return{all,checked,missed,streak,best,shameEntries};
+}
+let showLatch=false;
+function checkIn(method){const days=fillMissedDays(loadData());const today=todayStr();days[today]={checkedIn:true,method,ts:new Date().toISOString()};saveData(days);render();}
+function parseLatch(){
+  const txt=document.getElementById('latch-txt').value;
+  const today=todayStr();
+  const todayFmt=new Date(today+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}).toLowerCase();
+  const lines=txt.toLowerCase().split('\n');
+  const found=lines.some(l=>(l.includes('unlock')||l.includes('open')||l.includes('access'))&&(l.includes(todayFmt)||l.includes(today)));
+  if(found){checkIn('latch');}
+  else{const el=document.getElementById('latch-err');if(el)el.style.display='block';}
+}
+function render(){
+  const today=todayStr();
+  const days=fillMissedDays(loadData());
+  const todayIn=!!days[today]?.checkedIn;
+  const ws=windowStatus();
+  const{checked,missed,streak,best,shameEntries}=calcStats(days);
+  const wsLabel=todayIn?`<span class="window-badge badge-done">&#10003; checked in</span>`
+    :ws==='open'?`<span class="window-badge badge-open pulse">window open</span>`
+    :ws==='before'?`<span class="window-badge badge-waiting">opens 06:00</span>`
+    :`<span class="window-badge badge-closed">window closed</span>`;
+  const streakClass=streak>0?'streak-ok':'streak-zero';
+  const todayBlock=todayIn
+    ?`<div class="today-done"><p>YOU SHOWED UP &mdash; THAT'S THE WHOLE GAME</p><p class="method">verified via: ${days[today].method==='latch'?'latch access log':'manual check-in'}</p></div>`
+    :`<button class="checkin-btn" onclick="checkIn('manual')">I WENT TO THE GYM TODAY</button>
+      <button class="latch-btn" onclick="toggleLatch()">${showLatch?'[ - ] hide latch verify':'[ + ] verify via latch log'}</button>
+      ${showLatch?`<div class="latch-box"><textarea id="latch-txt" placeholder="Paste your Latch activity log here&#10;(Latch app → Activity tab → copy today's entries)..."></textarea><button class="latch-parse-btn" onclick="parseLatch()">scan for today's unlock &rarr;</button><div class="latch-err" id="latch-err">no gym unlock found for today. check the date in the log matches today.</div></div>`:''}`;
+  const calCells=Array.from({length:35},(_,i)=>{
+    const d=new Date(today+'T12:00:00');d.setDate(d.getDate()-(34-i));const ds=dateStr(d);const data=days[ds];
+    let cls='cal-day';
+    if(ds===today)cls+=' cal-today';
+    if(data?.checkedIn)cls+=' cal-ok';
+    else if(ds<today&&data)cls+=' cal-miss';
+    return `<div class="${cls}">${d.getDate()}</div>`;
+  }).join('');
+  const shameHtml=shameEntries.length===0
+    ?`<div class="shame-empty">clean record. don't ruin it.</div>`
+    :[...shameEntries].reverse().map(e=>`<div class="shame-entry"><div class="shame-entry-date">${fmtShort(e.date)} / skip #${e.n}</div><div class="shame-entry-msg">${shameMsg(e.n)}</div></div>`).join('');
+  document.getElementById('app').innerHTML=`
+    <div class="header">
+      <div class="header-top"><div class="site-title">Gym / Discipline</div>${wsLabel}</div>
+      <div class="streak-block"><span class="streak-number ${streakClass}">${streak}</span><div class="streak-label">day streak &mdash; ${checked.length} sessions total</div></div>
+    </div>
+    <hr class="divider">
+    <div><div class="today-date">${fmtFull(today)}</div>${todayBlock}</div>
+    <hr class="divider">
+    <div class="stats-grid">
+      <div class="stat-cell"><div class="stat-n stat-n-green">${checked.length}</div><div class="stat-l">sessions</div></div>
+      <div class="stat-cell"><div class="stat-n stat-n-red">${missed.length}</div><div class="stat-l">skips</div></div>
+      <div class="stat-cell"><div class="stat-n stat-n-white">${best}</div><div class="stat-l">best streak</div></div>
+    </div>
+    <hr class="divider">
+    <div class="cal-section-label">last 35 days</div>
+    <div class="cal-grid">${calCells}</div>
+    <hr class="divider">
+    <div><div class="shame-label">the shame wall${shameEntries.length>0?' — '+shameEntries.length+' brick'+(shameEntries.length!==1?'s':''):''}</div>${shameHtml}</div>
+    <div class="reset-area">
+      <button class="reset-btn" onclick="resetAll()">reset all data</button>
+      <p class="notice">data stored locally in your browser. works offline. bookmark this file and open every morning.</p>
+    </div>`;
+}
+function toggleLatch(){showLatch=!showLatch;render();}
+function resetAll(){if(confirm('Delete all gym tracking data? This cannot be undone.')){localStorage.removeItem('gym_days');render();}}
+render();
+</script>
+</body>
+</html>
