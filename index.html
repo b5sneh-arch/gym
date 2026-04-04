@@ -117,14 +117,14 @@ select{font:inherit;color:inherit;}
 .section-title{font-size:14px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;}
 
 /* STATS STRIP */
-.stats-strip{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 16px;}
+.stats-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 16px;}
 .stat-box{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px 10px;text-align:center;}
 .stat-val{font-size:22px;font-weight:800;color:var(--text);}
 .stat-label{font-size:11px;color:var(--text2);margin-top:2px;}
 
 /* CANVAS CONTAINER */
 .galaxy-wrap{padding:8px 16px 4px;display:flex;flex-direction:column;align-items:center;}
-#streak-canvas{display:block;max-width:100%;border-radius:var(--r-sm);}
+#streak-canvas{display:block;width:100%;max-width:340px;height:340px;border-radius:var(--r);}
 .galaxy-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;justify-content:center;}
 .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2);}
 .legend-dot{width:8px;height:8px;border-radius:50%;}
@@ -266,39 +266,15 @@ select{font:inherit;color:inherit;}
     <div class="page active" id="page-dashboard">
       <div class="stats-strip" id="dashboard-stats"></div>
       <div class="galaxy-wrap">
-        <canvas id="streak-canvas"></canvas>
+        <canvas id="streak-canvas" width="340" height="340"></canvas>
+        <div class="galaxy-legend" id="galaxy-legend"></div>
       </div>
-      <!-- REST TIMER WIDGET -->
-      <div style="margin:14px 16px 0;">
-        <div style="background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);padding:16px;">
-          <div style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px;">Rest Timer</div>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <div style="flex:1;position:relative;">
-              <svg id="dash-ring-svg" viewBox="0 0 80 80" style="width:80px;height:80px;transform:rotate(-90deg);">
-                <circle cx="40" cy="40" r="34" fill="none" stroke="var(--bg3)" stroke-width="5"/>
-                <circle id="dash-ring-fill" cx="40" cy="40" r="34" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="0" style="transition:stroke-dashoffset .95s linear;"/>
-              </svg>
-              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                <div id="dash-timer-val" style="font-size:18px;font-weight:800;color:var(--text);line-height:1;">1:30</div>
-                <div style="font-size:9px;color:var(--text3);letter-spacing:.5px;margin-top:2px;">REST</div>
-              </div>
-            </div>
-            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;gap:6px;">
-                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="dashTimerStart()">Start</button>
-                <button class="btn btn-ghost btn-sm" onclick="dashTimerReset()">Reset</button>
-              </div>
-              <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                <button class="btn btn-ghost btn-sm" style="flex:1;min-width:40px;" onclick="dashTimerSet(60)">1m</button>
-                <button class="btn btn-ghost btn-sm" style="flex:1;min-width:40px;" onclick="dashTimerSet(90)">90s</button>
-                <button class="btn btn-ghost btn-sm" style="flex:1;min-width:40px;" onclick="dashTimerSet(120)">2m</button>
-                <button class="btn btn-ghost btn-sm" style="flex:1;min-width:40px;" onclick="dashTimerSet(180)">3m</button>
-              </div>
-            </div>
-          </div>
+      <div class="section" style="padding-bottom:10px;">
+        <div class="section-header">
+          <span class="section-title">Recent Sessions</span>
         </div>
+        <div id="recent-sessions"></div>
       </div>
-      <div id="recent-sessions"></div>
     </div>
 
     <!-- ROUTINES -->
@@ -623,77 +599,190 @@ function navTo(page) {
 }
 
 // ============================
-// HEATMAP
+// STREAK ART — IRON GALAXY
 // ============================
+// Orbital rings: each ring = 1 week. 7 positions per ring for days of week.
+// Mon–Sun positioned at angles around center. Inner = older, outer = recent.
+// Science: Seinfeld chain + orbital/progress visualization.
 function drawGalaxy() {
   const canvas = document.getElementById('streak-canvas');
   const ctx = canvas.getContext('2d');
-  const DPR = window.devicePixelRatio || 1;
-  const WEEKS = 18, DAYS = 7, CELL = 14, GAP = 3;
-  const PAD_TOP = 18, PAD_LEFT = 22, PAD_RIGHT = 8, PAD_BOT = 8;
-  const W = PAD_LEFT + WEEKS * (CELL + GAP) - GAP + PAD_RIGHT;
-  const H = PAD_TOP  + DAYS  * (CELL + GAP) - GAP + PAD_BOT;
-  canvas.width  = W * DPR;
-  canvas.height = H * DPR;
-  canvas.style.width  = W + 'px';
-  canvas.style.height = H + 'px';
-  ctx.scale(DPR, DPR);
-  ctx.clearRect(0, 0, W, H);
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
 
-  const sessionMap = {};
-  DATA.sessions.forEach(s => { sessionMap[s.date] = true; });
+  ctx.clearRect(0,0,W,H);
 
-  const today = new Date(); today.setHours(0,0,0,0);
-  const todayStr = fmtDate(today);
+  // Background gradient
+  const bg = ctx.createRadialGradient(cx,cy,0,cx,cy,W*0.6);
+  bg.addColorStop(0,'#0d1420');
+  bg.addColorStop(1,'#060810');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0,0,W,H);
 
-  const rangeStart = new Date(today);
-  rangeStart.setDate(rangeStart.getDate() - WEEKS * 7);
-  const dow = rangeStart.getDay();
-  rangeStart.setDate(rangeStart.getDate() - (dow === 0 ? 6 : dow - 1));
-
-  // day labels
-  ['M','','W','','F','','S'].forEach((lbl, d) => {
-    if (!lbl) return;
-    ctx.font = '9px system-ui';
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.textAlign = 'right';
-    ctx.fillText(lbl, PAD_LEFT - 5, PAD_TOP + d * (CELL + GAP) + CELL * 0.72);
-  });
-
-  // month labels
-  let lastMonth = -1;
-  for (let w = 0; w < WEEKS; w++) {
-    const dt = new Date(rangeStart); dt.setDate(dt.getDate() + w * 7);
-    if (dt.getMonth() !== lastMonth) {
-      lastMonth = dt.getMonth();
-      ctx.font = '9px system-ui';
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.textAlign = 'left';
-      ctx.fillText(dt.toLocaleDateString('en-US',{month:'short'}), PAD_LEFT + w * (CELL + GAP), PAD_TOP - 5);
-    }
+  // Background stars (deterministic)
+  const starRng = mulberry32(42);
+  for (let i=0;i<80;i++) {
+    const x = starRng()*W, y = starRng()*H;
+    const r = starRng()*1.2+0.3;
+    const a = starRng()*0.5+0.1;
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
   }
 
-  // cells
-  for (let w = 0; w < WEEKS; w++) {
-    for (let d = 0; d < DAYS; d++) {
-      const dt = new Date(rangeStart); dt.setDate(dt.getDate() + w * 7 + d);
-      if (dt > today) continue;
-      const dateStr = fmtDate(dt);
-      const x = PAD_LEFT + w * (CELL + GAP);
-      const y = PAD_TOP  + d * (CELL + GAP);
-      const color = sessionMap[dateStr];
-      ctx.globalAlpha = color ? (dateStr === todayStr ? 1 : 0.88) : 1;
-      ctx.fillStyle = color ? '#5b6cf0' : 'rgba(255,255,255,0.06)';
-      ctx.beginPath(); ctx.roundRect(x, y, CELL, CELL, 2); ctx.fill();
-      if (dateStr === todayStr) {
-        ctx.globalAlpha = 0.7;
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.roundRect(x, y, CELL, CELL, 2); ctx.stroke();
+  const WEEKS = 18;
+  const innerR = 36;
+  const outerR = Math.min(cx,cy) - 22;
+  const ringStep = (outerR - innerR) / WEEKS;
+
+  // Day angles: Mon=top, clockwise
+  const dayAngles = Array.from({length:7},(_,i)=> (i/7)*Math.PI*2 - Math.PI/2);
+
+  // Build session map: "YYYY-MM-DD" → routine color
+  const sessionMap = {};
+  DATA.sessions.forEach(s => {
+    const r = DATA.routines.find(r=>r.id===s.routineId);
+    sessionMap[s.date] = { color: r ? r.color : '#6366f1', routineName: r ? r.name : 'Workout' };
+  });
+
+  // Get today and compute start of range
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const todayStr = fmtDate(today);
+
+  // Start from Monday of (today - WEEKS*7 days)
+  const rangeStart = new Date(today);
+  rangeStart.setDate(rangeStart.getDate() - WEEKS*7);
+  // Align to Monday
+  const dow = rangeStart.getDay();
+  rangeStart.setDate(rangeStart.getDate() - (dow===0?6:dow-1));
+
+  // Draw ring guides
+  for (let w=0;w<=WEEKS;w++) {
+    const r = innerR + w*ringStep;
+    ctx.beginPath();
+    ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Draw day spokes (subtle)
+  for (let d=0;d<7;d++) {
+    const a = dayAngles[d];
+    ctx.beginPath();
+    ctx.moveTo(cx + (innerR-4)*Math.cos(a), cy + (innerR-4)*Math.sin(a));
+    ctx.lineTo(cx + (outerR+8)*Math.cos(a), cy + (outerR+8)*Math.sin(a));
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Collect positions of gym days for connecting arcs
+  const gymPositions = []; // {x,y,date,color}
+
+  for (let w=0;w<WEEKS;w++) {
+    const radius = innerR + (w+0.5)*ringStep;
+    for (let d=0;d<7;d++) {
+      const date = new Date(rangeStart);
+      date.setDate(date.getDate() + w*7 + d);
+      if (date > today) continue;
+      const dateStr = fmtDate(date);
+      const angle = dayAngles[d];
+      const x = cx + radius*Math.cos(angle);
+      const y = cy + radius*Math.sin(angle);
+      const sess = sessionMap[dateStr];
+
+      if (sess) {
+        gymPositions.push({x,y,date:dateStr,color:sess.color,radius});
+        // Outer glow
+        const glowR = ctx.createRadialGradient(x,y,0,x,y,14);
+        glowR.addColorStop(0, sess.color+'aa');
+        glowR.addColorStop(0.4, sess.color+'44');
+        glowR.addColorStop(1, sess.color+'00');
+        ctx.fillStyle = glowR;
+        ctx.beginPath(); ctx.arc(x,y,14,0,Math.PI*2); ctx.fill();
+        // Core
+        ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2);
+        ctx.fillStyle = sess.color; ctx.fill();
+        // Bright center
+        ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2);
+        ctx.fillStyle = '#fff'; ctx.fill();
+        // Today pulse
+        if (dateStr === todayStr) {
+          ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2);
+          ctx.strokeStyle = sess.color+'88'; ctx.lineWidth=1.5; ctx.stroke();
+        }
+      } else {
+        // Rest day: very faint dot
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2); ctx.fill();
+        // Today marker (no workout)
+        if (dateStr === todayStr) {
+          ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2);
+          ctx.strokeStyle='rgba(255,255,255,0.2)'; ctx.lineWidth=1.5; ctx.stroke();
+        }
       }
     }
   }
-  ctx.globalAlpha = 1;
+
+  // Draw connecting arcs between consecutive gym days (same column / same day-of-week)
+  for (let d=0;d<7;d++) {
+    const angle = dayAngles[d];
+    let prevPos = null;
+    for (let w=0;w<WEEKS;w++) {
+      const date = new Date(rangeStart);
+      date.setDate(date.getDate() + w*7 + d);
+      if (date > today) break;
+      const dateStr = fmtDate(date);
+      const sess = sessionMap[dateStr];
+      const radius = innerR + (w+0.5)*ringStep;
+      const x = cx + radius*Math.cos(angle);
+      const y = cy + radius*Math.sin(angle);
+      if (sess) {
+        if (prevPos) {
+          // Check consecutive weeks
+          const prev = new Date(date); prev.setDate(prev.getDate()-7);
+          if (sessionMap[fmtDate(prev)]) {
+            const g = ctx.createLinearGradient(prevPos.x,prevPos.y,x,y);
+            g.addColorStop(0,prevPos.color+'55');
+            g.addColorStop(1,sess.color+'55');
+            ctx.beginPath(); ctx.moveTo(prevPos.x,prevPos.y); ctx.lineTo(x,y);
+            ctx.strokeStyle=g; ctx.lineWidth=1.5; ctx.stroke();
+          }
+        }
+        prevPos = {x,y,color:sess.color};
+      } else { prevPos = null; }
+    }
+  }
+
+  // Center orb
+  const streak = calcStreak();
+  const centerG = ctx.createRadialGradient(cx,cy,0,cx,cy,innerR-4);
+  centerG.addColorStop(0,'rgba(91,108,240,0.9)');
+  centerG.addColorStop(0.5,'rgba(91,108,240,0.3)');
+  centerG.addColorStop(1,'rgba(91,108,240,0)');
+  ctx.fillStyle = centerG;
+  ctx.beginPath(); ctx.arc(cx,cy,innerR-4,0,Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${streak>99?18:22}px system-ui`;
+  ctx.fillText(streak, cx, cy-8);
+  ctx.font = '10px system-ui';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillText('streak', cx, cy+9);
+
+  // Day labels
+  const lblR = outerR + 14;
+  const lblNames = ['M','T','W','T','F','S','S'];
+  ctx.font = '10px system-ui';
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  for (let d=0;d<7;d++) {
+    const a = dayAngles[d];
+    const x = cx + lblR*Math.cos(a);
+    const y = cy + lblR*Math.sin(a);
+    ctx.fillText(lblNames[d], x, y);
+  }
 }
 
 function mulberry32(seed) {
@@ -737,15 +826,53 @@ function renderDashboard() {
   }, 0);
 
   document.getElementById('dashboard-stats').innerHTML = `
-    <div class="stat-box" style="grid-column:1/-1;">
+    <div class="stat-box">
       <div class="stat-val">${streak}</div>
       <div class="stat-label">Day Streak</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-val">${totalSessions}</div>
+      <div class="stat-label">Sessions</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-val">${fmtVol(totalVol)}</div>
+      <div class="stat-label">Total Vol (${DATA.settings.weightUnit})</div>
     </div>
   `;
 
   drawGalaxy();
 
-  document.getElementById('recent-sessions').innerHTML = '';
+  // Legend
+  const legend = document.getElementById('galaxy-legend');
+  legend.innerHTML = DATA.routines.map(r=>
+    `<div class="legend-item"><div class="legend-dot" style="background:${r.color}"></div>${r.name}</div>`
+  ).join('');
+
+  // Recent sessions
+  const recent = [...DATA.sessions].reverse().slice(0,3);
+  const el = document.getElementById('recent-sessions');
+  if (!recent.length) {
+    el.innerHTML = `<div class="empty"><p>No sessions yet. Start a workout!</p></div>`;
+    return;
+  }
+  el.innerHTML = recent.map(s=>{
+    const r = DATA.routines.find(r=>r.id===s.routineId);
+    const vol = s.exercises.reduce((a,ex)=>a+ex.sets.reduce((b,st)=>b+(st.completed?(st.weight||0)*(st.reps||0):0),0),0);
+    const sets = s.exercises.reduce((a,ex)=>a+ex.sets.filter(st=>st.completed).length,0);
+    return `<div class="session-card" onclick="viewSession('${s.id}')">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="width:3px;height:36px;background:${r?r.color:'#6366f1'};border-radius:2px;flex-shrink:0"></div>
+        <div>
+          <div class="session-name">${r?r.name:'Workout'}</div>
+          <div class="session-date">${fmtDateDisplay(s.date)} · ${fmtDuration(s.duration)}</div>
+        </div>
+      </div>
+      <div class="session-stats" style="margin-top:8px;">
+        <div class="session-stat"><span>${sets}</span> sets</div>
+        <div class="session-stat"><span>${fmtVol(vol)}</span> ${DATA.settings.weightUnit} vol</div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function fmtVol(v) {
@@ -1190,23 +1317,6 @@ function finishWorkout() {
     exercises: activeWorkout.exercises
   };
   DATA.sessions.push(session);
-
-  // Sync structural changes (added/removed sets) back to the routine template
-  const routine = DATA.routines.find(r=>r.id===activeWorkout.routineId);
-  if (routine) {
-    activeWorkout.exercises.forEach(wEx => {
-      const rEx = routine.exercises.find(e=>e.id===wEx.id);
-      if (rEx) {
-        // Rebuild the routine's set list to match what was actually done
-        rEx.sets = wEx.sets.map(st=>({
-          id: st.id,
-          type: st.type,
-          reps: st.targetReps || st.reps || 8
-        }));
-      }
-    });
-  }
-
   save();
   clearWorkoutTimer();
   stopRestTimer();
@@ -1529,137 +1639,10 @@ function viewSession(id) {
 // ============================
 // INIT
 // ============================
-// ============================
-// SEED DEMO DATA — remove before deploy
-// ============================
-(function seedDemoSessions() {
-  // 6-day rotation: Push Mon, Upper Tue, Pull Wed, OFF Thu, Push Fri, Upper Sat, Pull Sun
-  // Simulates ~10 weeks of realistic gym-going (misses a few days for realism)
-  const routinePattern = [
-    { id: 'push',  color: '#f05b7a', name: 'Push Day' },   // Mon
-    { id: 'upper', color: '#a05bf0', name: 'Upper Body' },  // Tue
-    { id: 'pull',  color: '#5b9ef0', name: 'Pull Day' },    // Wed
-    null,                                                    // Thu - rest
-    { id: 'push',  color: '#f05b7a', name: 'Push Day' },   // Fri
-    { id: 'upper', color: '#a05bf0', name: 'Upper Body' },  // Sat
-    { id: 'pull',  color: '#5b9ef0', name: 'Pull Day' },    // Sun
-  ];
-
-  // Realistic skip pattern — indexes of weeks to partially skip
-  const skipDays = new Set([
-    '3-0','3-2',    // week 3: missed Mon & Wed
-    '6-4','6-5','6-6', // week 6: missed Fri/Sat/Sun (travel)
-    '8-1',          // week 8: missed Tue
-  ]);
-
-  const today = new Date(); today.setHours(0,0,0,0);
-
-  // Find last Monday 10 weeks ago
-  const start = new Date(today);
-  start.setDate(start.getDate() - 10*7);
-  const dow = start.getDay();
-  start.setDate(start.getDate() - (dow === 0 ? 6 : dow - 1));
-
-  const seeds = [];
-  let sessionIdx = 0;
-
-  for (let w = 0; w < 10; w++) {
-    for (let d = 0; d < 7; d++) {
-      const date = new Date(start);
-      date.setDate(date.getDate() + w*7 + d);
-      if (date > today) break;
-
-      const routine = routinePattern[d];
-      if (!routine) continue;
-      if (skipDays.has(`${w}-${d}`)) continue;
-
-      const dateStr = fmtDate(date);
-
-      // Build fake completed sets
-      const exercises = [
-        { id: 'ex1_'+sessionIdx, name: 'Main Compound', note: '',
-          sets: [
-            { id:'st1', type:'warmup', reps:12, weight: 40+w*2.5, completed:true },
-            { id:'st2', type:'regular', reps:8,  weight: 60+w*2.5, completed:true },
-            { id:'st3', type:'regular', reps:6,  weight: 65+w*2.5, completed:true },
-          ]
-        },
-        { id: 'ex2_'+sessionIdx, name: 'Accessory', note: '',
-          sets: [
-            { id:'st4', type:'regular', reps:10, weight: 30+w*1.25, completed:true },
-            { id:'st5', type:'regular', reps:10, weight: 30+w*1.25, completed:true },
-          ]
-        },
-      ];
-
-      seeds.push({
-        id: 'demo_' + sessionIdx++,
-        routineId: routine.id,
-        date: dateStr,
-        duration: 2700 + Math.floor(Math.random()*1800),
-        exercises,
-      });
-    }
-  }
-
-  DATA.sessions = seeds;
-  // Don't persist — this is preview only
-})();
-
-// ============================
-// DASHBOARD REST TIMER
-// ============================
-let dashTimer = { total: 90, remaining: 90, running: false, interval: null };
-
-function dashTimerSet(secs) {
-  clearInterval(dashTimer.interval);
-  dashTimer.total = secs;
-  dashTimer.remaining = secs;
-  dashTimer.running = false;
-  dashTimerRender();
-}
-
-function dashTimerStart() {
-  if (dashTimer.running) {
-    clearInterval(dashTimer.interval);
-    dashTimer.running = false;
-    return;
-  }
-  if (dashTimer.remaining <= 0) dashTimer.remaining = dashTimer.total;
-  dashTimer.running = true;
-  dashTimer.interval = setInterval(() => {
-    dashTimer.remaining--;
-    dashTimerRender();
-    if (dashTimer.remaining <= 0) {
-      clearInterval(dashTimer.interval);
-      dashTimer.running = false;
-      try { new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAA').play(); } catch(e) {}
-    }
-  }, 1000);
-}
-
-function dashTimerReset() {
-  clearInterval(dashTimer.interval);
-  dashTimer.remaining = dashTimer.total;
-  dashTimer.running = false;
-  dashTimerRender();
-}
-
-function dashTimerRender() {
-  const el = document.getElementById('dash-timer-val');
-  const ring = document.getElementById('dash-ring-fill');
-  if (!el || !ring) return;
-  const m = Math.floor(dashTimer.remaining / 60);
-  const s = dashTimer.remaining % 60;
-  el.textContent = m + ':' + String(s).padStart(2,'0');
-  const circ = 213.6;
-  const offset = circ * (1 - dashTimer.remaining / Math.max(dashTimer.total, 1));
-  ring.style.strokeDashoffset = offset;
-}
-
 (function init() {
   renderSettings();
   renderDashboard();
+  // If there's somehow an active workout persisted (won't survive page close by design)
   document.querySelector('.workout-nav').classList.toggle('has-workout', !!activeWorkout);
 })();
 </script>
